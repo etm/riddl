@@ -291,10 +291,11 @@ unless Module.constants.include?('CLIENT_INCLUDED')
           qparams = extract_qparams(parameters,riddl_method.downcase)
 
           response = nil
+          ignore = @options[:ignore_response] ? true : false # status and headers only, the body is discarded while receiving
           if @wrapper.nil? || @wrapper.description? || (@wrapper.declaration? && !@base.nil?)
-            status, response, response_headers = make_request(@base + @rpath,riddl_method,parameters,headers,qparams,simulate,riddl_message && riddl_message.out ? true : false)
+            status, response, response_headers = make_request(@base + @rpath,riddl_method,parameters,headers,qparams,simulate,riddl_message && riddl_message.out ? true : false,ignore)
             return response if simulate
-            if !@wrapper.nil? && status >= 200 && status < 300
+            if !@wrapper.nil? && !ignore && status >= 200 && status < 300
               unless @wrapper.check_message(response,response_headers,riddl_message.out)
                 raise OutputError, "Not a valid output from service."
               end
@@ -302,9 +303,9 @@ unless Module.constants.include?('CLIENT_INCLUDED')
           elsif !@wrapper.nil? && @base.nil? && @wrapper.declaration?
             headers['RIDDL-DECLARATION-PATH'] = @rpath
             if !riddl_message.route?
-              status, response, response_headers = make_request(riddl_message.interface.real_url(@rpath,@base),riddl_method,parameters,headers,qparams,simulate,riddl_message && riddl_message.out ? true : false)
+              status, response, response_headers = make_request(riddl_message.interface.real_url(@rpath,@base),riddl_method,parameters,headers,qparams,simulate,riddl_message && riddl_message.out ? true : false,ignore)
               return response if simulate
-              if status >= 200 && status < 300
+              if !ignore && status >= 200 && status < 300
                 unless @wrapper.check_message(response,response_headers,riddl_message.out)
                   raise OutputError, "Not a valid output from service."
                 end
@@ -314,13 +315,14 @@ unless Module.constants.include?('CLIENT_INCLUDED')
               th = headers
               tq = qparams
               riddl_message.route.each do |m|
-                if m == riddl_message.route.last
-                  status, response, response_headers = make_request(m.interface.real_url(@rpath,@base),riddl_method,tp,th,tq,simulate,riddl_message && riddl_message.out ? true : false)
+                last = (m == riddl_message.route.last) # intermediate responses are the input of the next hop, never ignore them
+                if last
+                  status, response, response_headers = make_request(m.interface.real_url(@rpath,@base),riddl_method,tp,th,tq,simulate,riddl_message && riddl_message.out ? true : false,ignore)
                 else
                   status, response, response_headers = make_request(m.interface.real_url(@rpath,@base),riddl_method,tp,th,tq,simulate,true)
                 end
                 return response if simulate
-                if status < 200 || status >= 300 || !@wrapper.check_message(response,response_headers,m.out)
+                if status < 200 || status >= 300 || (!(last && ignore) && !@wrapper.check_message(response,response_headers,m.out))
                   raise OutputError, "Not a valid output from service."
                 end
                 unless m == riddl_message.route.last
@@ -342,7 +344,7 @@ unless Module.constants.include?('CLIENT_INCLUDED')
         end #}}}
         private :exec_request
 
-        def make_request(url,riddl_method,parameters,headers,qparams,simulate,ack) #{{{
+        def make_request(url,riddl_method,parameters,headers,qparams,simulate,ack,ignore=false) #{{{
           url = URI.parse(url)
           qs = qparams.join('&')
           if url.class == URI::HTTP || url.class == URI::HTTPS
@@ -371,8 +373,21 @@ unless Module.constants.include?('CLIENT_INCLUDED')
               opts[:verbose] = true ### sadly only to console, does not respect @options[:debug]
             end
 
+            # stream the body into the tempfile while receiving, so that large responses
+            # are not held in memory (without on_body, ethon collects the whole body)
+            bs = nil
+            unless ignore
+              bs = Parameter::Tempfile.new("RiddlBody")
+              bs.binmode
+            end
             begin
               req = Typhoeus::Request.new(uri,opts)
+              if ignore
+                req.on_body { |chunk,_| nil } # discard
+              else
+                bs.rewind; bs.truncate(0) # a redirect body must not end up in the result
+                req.on_body { |chunk,_| bs.write chunk; nil } # anything but :abort continues
+              end
               res = req.run
 
               response_headers = {}
@@ -389,8 +404,8 @@ unless Module.constants.include?('CLIENT_INCLUDED')
               end
             end while res.code.to_i == 302 || res.code.to_i == 301
 
-            bs = Parameter::Tempfile.new("RiddlBody")
-            bs.write res.body
+            return res.code.to_i, Riddl::Parameter::Array.new, response_headers if ignore
+
             bs.rewind
 
             response = Riddl::Protocols::HTTP::Parser.new(

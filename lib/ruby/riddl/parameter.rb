@@ -52,9 +52,14 @@ module Riddl
     end
     class Tempfile < ::Tempfile
       def _close
-        @tmpfile.close if @tmpfile
-        @data[1] = nil if @data
-        @tmpfile = nil
+        if @tmpfile # older rubies keep the file in @tmpfile (and @data for the finalizer)
+          @tmpfile.close
+          @data[1] = nil if @data
+          @tmpfile = nil
+        else # newer rubies (e.g. 3.4) only have the delegated file, @tmpfile is never set
+          f = __getobj__
+          f.close unless f.closed?
+        end
       end
     end
   end
