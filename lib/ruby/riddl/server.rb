@@ -203,10 +203,8 @@ module Riddl
       @riddl_message = @riddl.io_messages(@riddl_matching_path[0],@riddl_method,@riddl_parameters,@riddl_headers)
       if @riddl_message.nil?
         if @riddl_info[:env].has_key?('HTTP_ORIGIN') && @riddl_cross_site_xhr && @riddl_method == 'options'
-          @riddl_res['Access-Control-Allow-Origin'] = '*'
           @riddl_res['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
           @riddl_res['Access-Control-Allow-Headers'] = @riddl_info[:env]['HTTP_ACCESS_CONTROL_REQUEST_HEADERS'] if @riddl_info[:env]['HTTP_ACCESS_CONTROL_REQUEST_HEADERS']
-          @riddl_res['Access-Control-Max-Age'] = '0'
           @riddl_res['Content-Length'] = '0'
           @riddl_status = 200
         else
@@ -251,10 +249,6 @@ module Riddl
             @riddl_message = mess
           end
         end
-        if @riddl_info[:env].has_key?('HTTP_ORIGIN') && @riddl_cross_site_xhr
-          @riddl_res['Access-Control-Allow-Origin'] = '*'
-          @riddl_res['Access-Control-Max-Age'] = '0'
-        end
       end
     end #}}}
 
@@ -263,6 +257,10 @@ module Riddl
       @riddl_env['rack.logger'] =  @riddl_logger if @riddl_logger
       @riddl_log = @riddl_logger || @riddl_env['rack.errors']
       @riddl_res = Rack::Response.new
+      if @riddl_env.has_key?('HTTP_ORIGIN') && @riddl_cross_site_xhr
+        @riddl_res['Access-Control-Allow-Origin'] = '*'
+        @riddl_res['Access-Control-Max-Age'] = '0'
+      end
       @riddl_status = 404
       @riddl_async_response = nil
 
