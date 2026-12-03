@@ -30,6 +30,7 @@ module Riddl
 
         # do it
         m  = what.content.root
+        @schemas = what.schemas
 
         m.find("des:header").each do |h|
           return false unless header h
@@ -192,28 +193,38 @@ module Riddl
         if a.attributes['fixed']
           a.attributes['fixed'] == b
         else
-          value = XML::Smart::string("<check/>")
-          value.root.text = b
-          if a.find('des:choice').length > 0
-            type = XML::Smart::string(CHECK_CHOICE)
-            data = type.root
-          else
-            type = XML::Smart::string(CHECK_DATA)
-            data = type.root.children[0]
-            data.attributes['type'] = a.attributes['type']
-          end
-          a.children.each do |e|
-            unless e.class == XML::Smart::Dom::Text
-              e = e.to_doc.root
-              e.namespaces[nil] = 'http://relaxng.org/ns/structure/1.0'
-              data.add e
-            end
-          end
-          value.validate_against type
+          value = Nokogiri::XML::Document.new
+          value.root = value.create_element('check')
+          value.root.content = b.to_s
+          # the description does not change, so each schema is only compiled once
+          schema = (@schemas[a.unique_id] ||= compile_simple(a))
+          schema.valid?(value)
         end
         #}}}
       end
       private :match_simple
+
+      def compile_simple(a)
+        #{{{
+        if a.find('des:choice').length > 0
+          type = XML::Smart::string(CHECK_CHOICE)
+          data = type.root
+        else
+          type = XML::Smart::string(CHECK_DATA)
+          data = type.root.children[0]
+          data.attributes['type'] = a.attributes['type']
+        end
+        a.children.each do |e|
+          unless e.class == XML::Smart::Dom::Text
+            e = e.to_doc.root
+            e.namespaces[nil] = 'http://relaxng.org/ns/structure/1.0'
+            data.add e
+          end
+        end
+        Nokogiri::XML::RelaxNG.from_document(type.instance_variable_get(:@dom))
+        #}}}
+      end
+      private :compile_simple
 
       def match_mimetype(a,b)
         if (a.attributes['mimetype'] == '*' || b.mimetype == a.attributes['mimetype'])

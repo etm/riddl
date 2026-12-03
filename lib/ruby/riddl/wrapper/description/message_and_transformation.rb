@@ -69,6 +69,10 @@ module Riddl
         end
         def initialize_copy(o)
           @content = @content.dup
+          @schemas = nil
+        end
+        def schemas # compiled schemas for simple parameters and headers, filled by MessageParser
+          @schemas ||= {}
         end
         def transform(trans)
           ret = self.dup
