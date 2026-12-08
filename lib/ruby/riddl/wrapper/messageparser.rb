@@ -23,6 +23,7 @@ module Riddl
         # reset for subsequent calls
         @mistp = 0
         @numparams = 0
+        @ignore_name = ignore_name
 
         # out not available
         return true if what.nil? && @mist.empty?
@@ -36,10 +37,10 @@ module Riddl
           return false unless header h
         end
 
-        if ignore_name
-          # if only one parameter, ignore the name
-          @numparams = m.find("count(//des:parameter)").to_i
-        end
+        # if only one parameter, ignore the name: always when ignore_name is
+        # set (responses), else only when the parameter has no name (e.g.
+        # plain request body without Content-ID / Content-Disposition)
+        @numparams = m.find("count(//des:parameter)").to_i
 
         m.find("des:*[not(name()='header')]").each do |p|
           return false unless send p.qname.to_s, p
@@ -54,9 +55,14 @@ module Riddl
         return false if @mistp >= @mist.length
         b = @mist[@mistp]
 
+        # effective name, only written back to b on a successful match, so
+        # that a failed match does not influence the next candidate message
+        name = b.name
+        name = a.attributes['name'] if @numparams == 1 && (@ignore_name || name.nil? || name == '')
+
         if b.class == Riddl::Parameter::Simple && (a.attributes['fixed'] || a.attributes['type'])
-          b.name = a.attributes['name'] if @numparams == 1
-          if (b.name == a.attributes['name'] || a.attributes['name'] == '*') && match_simple(a,b.value)
+          if (name == a.attributes['name'] || a.attributes['name'] == '*') && match_simple(a,b.value)
+            b.name = name
             @mistp += 1
             return true
           else
@@ -64,13 +70,13 @@ module Riddl
           end
         end
         if b.class == Riddl::Parameter::Complex && a.attributes['mimetype']
-          b.name = a.attributes['name'] if @numparams == 1
-          if (b.name == a.attributes['name'] || a.attributes['name'] == '*') && match_mimetype(a,b)
+          if (name == a.attributes['name'] || a.attributes['name'] == '*') && match_mimetype(a,b)
             if a.attributes['handler']
               if Riddl::Handlers::handlers[a.attributes['handler']]
                 success = Riddl::Handlers::handlers[a.attributes['handler']].handle(b.value,a.children.map{|e|e.dump}.join)
                 b.value.rewind if b.value.respond_to?(:rewind)
                 if success
+                  b.name = name
                   @mistp += 1
                   return true
                 end
@@ -79,6 +85,7 @@ module Riddl
                 return false
               end
             else
+              b.name = name
               @mistp += 1
               return true
             end
