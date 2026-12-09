@@ -53,6 +53,11 @@
     <attribute name="name">
       <ref name="riddl-datatype-name"/>
     </attribute>
+    <optional>
+      <attribute name="select">
+        <ref name="riddl-datatype-pathtemplate"/>
+      </attribute>
+    </optional>
     <zeroOrMore>
       <element name="apply-to">
         <ref name="riddl-datatype-pathtemplate"/>

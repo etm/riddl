@@ -79,17 +79,26 @@ module Riddl
             lname = layer.attributes['name']
             lpath, des = @interfaces[lname]
             desres = des.find("des:resource").first
+            lsub = '/'
+            if (select = layer.attributes['select'])
+              select.split('/').each do |seg|
+                next if seg == ''
+                desres = desres.find(seg == '{}' ? 'des:resource[not(@relative)]' : "des:resource[@relative=\"#{seg}\"]").first
+                raise Riddl::SpecificationError, "layer #{lname}: select #{select} not found" if desres.nil?
+                lsub = File.join(lsub,seg)
+              end
+            end
             if apply_to.empty?
-              int = Interface.new(lname,"/",lpath,"/",des)
+              int = Interface.new(lname,"/",lpath,lsub,des)
               rec = desres.attributes['recursive']
               til.add_description(des,desres,"/",index,int,block,rec)
             else
               apply_to.each do |at|
                 t = at.to_s.sub(/^\/*/,'').split(/(?<!\*\*)\//)
                 if t.last == "**/*" || t.last == "*"
-                  later << [des,desres,lname,lpath,at.to_s.strip,index,block,t.last == "**/*" ? :descendants : :children]
+                  later << [des,desres,lname,lpath,at.to_s.strip,index,block,t.last == "**/*" ? :descendants : :children,lsub]
                 else
-                  int = Interface.new(lname,at.to_s,lpath,"/",des)
+                  int = Interface.new(lname,at.to_s,lpath,lsub,des)
                   til.add_description(des,desres,at.to_s,index,int,block)
                 end
               end
@@ -104,7 +113,7 @@ module Riddl
               pbefore, pafter = path[0..mpath.length].chop, path[mpath.length+1..-1]
               if mpath == pbefore
                 if (lat[7] == :descendants && pafter != '') || (lat[7] == :children && !pafter.nil? && pafter != '' && pafter !~ /\//)
-                  int = Interface.new(lat[2],path,lat[3],"/",lat[1])
+                  int = Interface.new(lat[2],path,lat[3],lat[8],lat[1])
                   til.add_description(lat[0],lat[1],path,lat[5],int,lat[6])
                 end
               end
