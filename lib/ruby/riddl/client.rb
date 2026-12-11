@@ -372,6 +372,9 @@ unless Module.constants.include?('CLIENT_INCLUDED')
             if @options[:debug]
               opts[:verbose] = true ### sadly only to console, does not respect @options[:debug]
             end
+            # seconds (float allowed); on expiry the request returns with status 0, like an unreachable host
+            opts[:timeout]        = @options[:timeout]        if @options[:timeout]
+            opts[:connecttimeout] = @options[:connecttimeout] if @options[:connecttimeout]
 
             # stream the body into the tempfile while receiving, so that large responses
             # are not held in memory (without on_body, ethon collects the whole body)
