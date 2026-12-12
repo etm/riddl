@@ -122,6 +122,7 @@ module Riddl
       end
 
       if @riddl_opts[:server].to_s == 'thin'
+        terminated = false
         begin
           EM.run do
             if @riddl_opts[:secure]
@@ -139,15 +140,13 @@ module Riddl
 
             [:INT, :TERM].each do |signal|
               Signal.trap(signal) do
-                if @riddl_opts[:cleanup]
-                  @riddl_opts[:cleanup].call
-                end
-                EM.stop
+                terminated = true
+                EM.stop if EM.reactor_running?
               end
             end
             [:HUP].each do |signal|
               Signal.trap(signal) do
-                EM.stop
+                EM.stop if EM.reactor_running?
               end
             end
 
@@ -163,6 +162,8 @@ module Riddl
           end
           puts "Server (#{@riddl_opts[:cmdl_info]}) stopped due to connection error (PID:#{Process.pid})"
         end
+        @riddl_opts[:shutdown].call if @riddl_opts[:shutdown]
+        @riddl_opts[:cleanup].call if @riddl_opts[:cleanup] && terminated
       else # other servers like PUMA
         Faye::WebSocket.ensure_reactor_running
 
@@ -174,7 +175,10 @@ module Riddl
 
         begin
           server.start do |launcher|
-            launcher.events.after_stopped { @riddl_opts[:cleanup].call if @riddl_opts[:cleanup] }
+            launcher.events.after_stopped do
+              @riddl_opts[:shutdown].call if @riddl_opts[:shutdown]
+              @riddl_opts[:cleanup].call if @riddl_opts[:cleanup]
+            end
           end
         rescue => e
           if @riddl_opts[:custom_protocol] && !@riddl_opts[:http_only]
@@ -193,6 +197,9 @@ module Riddl
     end
     def cleanup(&blk)
       @riddl_opts[:cleanup] = blk
+    end
+    def shutdown(&blk)
+      @riddl_opts[:shutdown] = blk
     end
 
     def call(env)# {{{
