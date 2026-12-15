@@ -1,0 +1,12 @@
+<description datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes" xmlns="http://riddl.org/ns/description/1.0">
+
+  <resource>
+    <get pass="*"/>
+    <head pass="*"/>
+    <resource relative="layered">
+      <get pass="*"/>
+      <head pass="*"/>
+    </resource>
+  </resource>
+
+</description>

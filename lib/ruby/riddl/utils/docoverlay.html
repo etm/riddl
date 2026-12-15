@@ -122,7 +122,7 @@
               });
             }
 
-            var oprs = $('description > resource > get, description > resource > post, description > resource > put, description > resource > patch, description > resource > delete, description > resource > request',data);
+            var oprs = $('description > resource > get, description > resource > head, description > resource > post, description > resource > put, description > resource > patch, description > resource > delete, description > resource > request',data);
             if (oprs.length == 0) {
               $('#operations').remove();
             } else {

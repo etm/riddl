@@ -33,9 +33,7 @@ module Riddl
         m  = what.content.root
         @schemas = what.schemas
 
-        m.find("des:header").each do |h|
-          return false unless header h
-        end
+        return false unless check_headers(what)
 
         # if only one parameter, ignore the name: always when ignore_name is
         # set (responses), else only when the parameter has no name (e.g.
@@ -47,6 +45,16 @@ module Riddl
         end
 
         @mist.count == @mistp
+        #}}}
+      end
+
+      def check_headers(what)
+        #{{{
+        @schemas = what.schemas
+        what.content.root.find("des:header").each do |h|
+          return false unless header h
+        end
+        true
         #}}}
       end
 

@@ -56,6 +56,7 @@
       <post in="book-description-form" out="book-id"/>
       <post in="book-description" out="book-id"/>
       <get in="book-query" out="list-of-books"/>
+      <head in="book-query" out="list-of-books"/>
       <!--get in="*" out="list-of-books"/-->
       <resource relative="\d+">
         <get in="*" out="book-description"/>

@@ -126,7 +126,7 @@ module Riddl
           first ? first.add_before(what) : node.add(what)
         end
         des_allowed = %w{message transformation resource}
-        res_allowed = %w{post get put patch delete request websocket sse resource}
+        res_allowed = %w{post get head put patch delete request websocket sse resource}
         prepend.call @doc.root, rds.find('/des:description/des:message'), des_allowed
         prepend.call @doc.root, rrds.find('/des:description/des:message'), des_allowed
         @doc.find("/des:description/des:resource").each do |r|
@@ -241,13 +241,14 @@ module Riddl
       #}}}
     end
 
-    def check_message(params,headers,message)
+    def check_message(params,headers,message,headers_only=false)
       description
       declaration
       #{{{
       return true if message.class == Riddl::Wrapper::Description::Star
-      return true if message.nil? && params == []
+      return true if message.nil? && (headers_only || params == [])
       mp = MessageParser.new(params,headers)
+      return mp.check_headers(message) if headers_only # head, there is never a body to check
       mp.check(message,true)
       #}}}
     end

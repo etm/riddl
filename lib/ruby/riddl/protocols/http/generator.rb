@@ -26,6 +26,17 @@ module Riddl
           end
         end
 
+        def length # nil if it can not be determined without reading
+          @parts.sum do |part|
+            if part.respond_to?(:read)
+              return nil unless part.respond_to?(:size)
+              part.size
+            else
+              part.to_s.bytesize
+            end
+          end
+        end
+
         def close
           @parts.each do |part|
             part.close if part.respond_to?(:close) && !part.is_a?(String)

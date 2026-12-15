@@ -123,6 +123,8 @@ unless Module.constants.include?('CLIENT_INCLUDED')
       end
       def get(parameters = []);             resource.get(parameters);             end
       def simulate_get(parameters = []);    resource.simulate_get(parameters);    end
+      def head(parameters = []);            resource.head(parameters);            end
+      def simulate_head(parameters = []);   resource.simulate_head(parameters);   end
       def post(parameters = []);            resource.post(parameters);            end
       def simulate_post(parameters = []);   resource.simulate_post(parameters);   end
       def put(parameters = []);             resource.put(parameters);             end
@@ -173,6 +175,13 @@ unless Module.constants.include?('CLIENT_INCLUDED')
         end #}}}
         def simulate_get(parameters = []) #{{{
           exec_request('GET',parameters,true)
+        end #}}}
+
+        def head(parameters = []) #{{{
+          exec_request('HEAD',parameters,false)
+        end #}}}
+        def simulate_head(parameters = []) #{{{
+          exec_request('HEAD',parameters,true)
         end #}}}
 
         def post(parameters = []) #{{{
@@ -250,7 +259,7 @@ unless Module.constants.include?('CLIENT_INCLUDED')
           qparams = []
           starting = true
           parameters.delete_if do |p|
-            if starting && p.class == Riddl::Parameter::Simple && method == 'get'
+            if p.class == Riddl::Parameter::Simple && ((starting && method == 'get') || method == 'head')
               p.type = :query
             end
             if p.class == Riddl::Parameter::Simple && p.type == :query
@@ -289,6 +298,8 @@ unless Module.constants.include?('CLIENT_INCLUDED')
           end
 
           qparams = extract_qparams(parameters,riddl_method.downcase)
+          head = riddl_method == 'HEAD'
+          parameters.clear if head # whatever is not in the query string would be a body, never send it
 
           response = nil
           ignore = @options[:ignore_response] ? true : false # status and headers only, the body is discarded while receiving
@@ -296,7 +307,7 @@ unless Module.constants.include?('CLIENT_INCLUDED')
             status, response, response_headers = make_request(@base + @rpath,riddl_method,parameters,headers,qparams,simulate,riddl_message && riddl_message.out ? true : false,ignore)
             return response if simulate
             if !@wrapper.nil? && !ignore && status >= 200 && status < 300
-              unless @wrapper.check_message(response,response_headers,riddl_message.out)
+              unless @wrapper.check_message(response,response_headers,riddl_message.out,head)
                 raise OutputError, "Not a valid output from service."
               end
             end
@@ -306,7 +317,7 @@ unless Module.constants.include?('CLIENT_INCLUDED')
               status, response, response_headers = make_request(riddl_message.interface.real_url(@rpath,@base),riddl_method,parameters,headers,qparams,simulate,riddl_message && riddl_message.out ? true : false,ignore)
               return response if simulate
               if !ignore && status >= 200 && status < 300
-                unless @wrapper.check_message(response,response_headers,riddl_message.out)
+                unless @wrapper.check_message(response,response_headers,riddl_message.out,head)
                   raise OutputError, "Not a valid output from service."
                 end
               end
@@ -322,7 +333,7 @@ unless Module.constants.include?('CLIENT_INCLUDED')
                   status, response, response_headers = make_request(m.interface.real_url(@rpath,@base),riddl_method,tp,th,tq,simulate,true)
                 end
                 return response if simulate
-                if status < 200 || status >= 300 || (!(last && ignore) && !@wrapper.check_message(response,response_headers,m.out))
+                if status < 200 || status >= 300 || (!(last && ignore) && !@wrapper.check_message(response,response_headers,m.out,head))
                   raise OutputError, "Not a valid output from service."
                 end
                 unless m == riddl_message.route.last
@@ -349,6 +360,7 @@ unless Module.constants.include?('CLIENT_INCLUDED')
           qs = qparams.join('&')
           if url.class == URI::HTTP || url.class == URI::HTTPS
             #{{{
+            ignore = true if riddl_method == 'HEAD' # there is no body, only status and headers
             return Riddl::Client::SimulateRequest.new(riddl_method,url.path,parameters,headers,qs).simulate if simulate
 
             path = (url.path.strip == '' ? '/' : url.path)

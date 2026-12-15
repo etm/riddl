@@ -1,0 +1,17 @@
+<declaration xmlns="http://riddl.org/ns/declaration/1.0" xmlns:xi="http://www.w3.org/2001/XInclude">
+  <interface name="main" location="http://localhost:9011">
+    <xi:include href="main.xml"/>
+  </interface>
+  <interface name="overlay" location="http://localhost:9012">
+    <xi:include href="overlay.xml"/>
+  </interface>
+
+  <facade>
+    <tile>
+      <layer name="main"/>
+      <layer name="overlay">
+        <apply-to>/layered</apply-to>
+      </layer>
+    </tile>
+  </facade>
+</declaration>

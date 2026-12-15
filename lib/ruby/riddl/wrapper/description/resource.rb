@@ -261,7 +261,7 @@ module Riddl
         def description_xml_string_analyse(messages,t,k,m)
  #{{{
           result = ''
-          if %w{get post put patch delete websocket sse}.include?(k)
+          if %w{get head post put patch delete websocket sse}.include?(k)
             result << t + "<#{k} "
           else
             result << t + "<request method=\"#{k}\" "
@@ -291,7 +291,7 @@ module Riddl
             m.custom.each do |e|
               result << e.dump + "\n"
             end
-            if %w{get post put patch delete websocket sse}.include?(k)
+            if %w{get head post put patch delete websocket sse}.include?(k)
               result << t + "</#{k}>"
             else
               result << t + "</request>\n"

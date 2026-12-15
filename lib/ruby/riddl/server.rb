@@ -210,7 +210,7 @@ module Riddl
       @riddl_message = @riddl.io_messages(@riddl_matching_path[0],@riddl_method,@riddl_parameters,@riddl_headers)
       if @riddl_message.nil?
         if @riddl_info[:env].has_key?('HTTP_ORIGIN') && @riddl_cross_site_xhr && @riddl_method == 'options'
-          @riddl_res['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+          @riddl_res['Access-Control-Allow-Methods'] = 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS'
           @riddl_res['Access-Control-Allow-Headers'] = @riddl_info[:env]['HTTP_ACCESS_CONTROL_REQUEST_HEADERS'] if @riddl_info[:env]['HTTP_ACCESS_CONTROL_REQUEST_HEADERS']
           @riddl_res['Content-Length'] = '0'
           @riddl_status = 200
@@ -328,7 +328,7 @@ module Riddl
             end
           end
           throw :async if @riddl_opts[:server].to_s == 'thin'
-        elsif @riddl_info[:env]['HTTP_ACCEPT'] == 'text/event-stream'
+        elsif @riddl_info[:env]['HTTP_ACCEPT'] == 'text/event-stream' && @riddl_method != 'head'
           @riddl_info[:m] = @riddl_method = 'sse'
           @riddl_message = @riddl.io_messages(@riddl_matching_path[0],'sse',@riddl_parameters,@riddl_headers)
           if @riddl.description?
@@ -361,7 +361,14 @@ module Riddl
           @riddl_res[n] = h
         end
         @riddl_res.status = @riddl_status
-        [@riddl_status, @riddl_res.headers, Protocols::HTTP::StreamingBody.new(parts)]
+        body = Protocols::HTTP::StreamingBody.new(parts)
+        if @riddl_method == 'head' # same headers as with a body, but never send it
+          length = body.length
+          @riddl_res['Content-Length'] ||= length.to_s if length && length > 0 # else rack or puma might claim 0
+          body.close
+          body = Protocols::HTTP::StreamingBody.new([])
+        end
+        [@riddl_status, @riddl_res.headers, body]
       else
         @riddl_res.status = @riddl_status
         @riddl_res.finish
@@ -430,7 +437,7 @@ module Riddl
         @riddl_exe = Riddl::Server::Execution.new(w.response,w.headers)
         @riddl_status = w.status
         if @riddl_process_out && @riddl_status >= 200 && @riddl_status < 300
-          unless @riddl.check_message(@riddl_exe.response,@riddl_exe.headers,@riddl_message.out)
+          unless @riddl.check_message(@riddl_exe.response,@riddl_exe.headers,@riddl_message.out,@riddl_method == 'head')
             @riddl_log.write "500: the return for the #{@riddl_method} is not matching anything in the description.\n"
             @riddl_status = 500
             return
@@ -449,6 +456,7 @@ module Riddl
     end  # }}}
     def post(min='*');   return false if @riddl_message.nil?; @riddl_path == '/' + @riddl_info[:s].join('/') && @riddl_message.in && min == @riddl_message.in.name && @riddl_method == 'post'      end
     def get(min='*');    return false if @riddl_message.nil?; @riddl_path == '/' + @riddl_info[:s].join('/') && @riddl_message.in && min == @riddl_message.in.name && @riddl_method == 'get'       end
+    def head(min='*');   return false if @riddl_message.nil?; @riddl_path == '/' + @riddl_info[:s].join('/') && @riddl_message.in && min == @riddl_message.in.name && @riddl_method == 'head'      end
     def delete(min='*'); return false if @riddl_message.nil?; @riddl_path == '/' + @riddl_info[:s].join('/') && @riddl_message.in && min == @riddl_message.in.name && @riddl_method == 'delete'    end
     def put(min='*');    return false if @riddl_message.nil?; @riddl_path == '/' + @riddl_info[:s].join('/') && @riddl_message.in && min == @riddl_message.in.name && @riddl_method == 'put'       end
     def patch(min='*');  return false if @riddl_message.nil?; @riddl_path == '/' + @riddl_info[:s].join('/') && @riddl_message.in && min == @riddl_message.in.name && @riddl_method == 'patch'     end

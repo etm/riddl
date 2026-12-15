@@ -277,6 +277,10 @@
           <ref name="riddl-atts-request"/>
           <ref name="riddl-description-others"/>
         </element>
+        <element name="head">
+          <ref name="riddl-atts-request"/>
+          <ref name="riddl-description-others"/>
+        </element>
         <element name="put">
           <ref name="riddl-atts-request"/>
           <ref name="riddl-description-others"/>

@@ -42,6 +42,7 @@ Riddl::Server.new(File.dirname(__FILE__) + '/description.xml', :port => 9001, :b
     run Riddl::Utils::ERBServe, "static/info.txt"  if get
     on resource "books" do
       run BookQuery if get 'book-query'
+      run BookQuery if head 'book-query'
       on resource '\d+' do
         run BookDescription if get
       end
